@@ -2,8 +2,8 @@
 let useKey = false,
   jobM = [],
   HP = [];
-const target = () => G.jobs[G.done],
-  goal = () => W2(G.done < 3 ? target().at : FIRE);
+const target = () => G.jobs[G.done] ?? (G.done === NJ ? FINALE : undefined),
+  goal = () => W2((target() ?? FINALE).at);
 function props() {
   const box = (g, w, h, d, x, y, z, c, m) => {
       const q = new T.Mesh(new T.BoxGeometry(w, h, d), m || lam(c));
@@ -19,27 +19,106 @@ function props() {
       g.add(q);
       return q;
     };
-  for (const J of JOBS.flat()) {
+  for (const J of JOBS) {
     const g = new T.Group(),
       p = W2(J.at),
       it = new T.Group();
     g.position.set(p.x, 0, p.z);
     g.add(it);
-    if (J.k === 'wood') {
-      for (let i = 0; i < 7; i++) {
-        const q = cyl(
-          it,
-          0.2,
-          0.2,
-          2.2,
-          ((i % 3) - 1) * 0.45 + (i > 3 ? 0.22 : 0),
-          0.24 + ((i / 3) | 0) * 0.38,
-          0,
-          '#8a5a34',
-          7,
-        );
-        q.rotation.x = 1.57;
+    if (J.k === 'shots') {
+      it.add(skyshotBox(0.62));
+      const r = skyshotBox(0.42);
+      r.position.set(1.1, 0, 0.35);
+      r.rotation.y = 0.5;
+      it.add(r);
+    }
+    if (J.k === 'coffee') {
+      cyl(it, 0.3, 0.22, 0.62, 0.5, 1.7, -3.2, '#c99a6a', 20);
+      cyl(it, 0.32, 0.32, 0.07, 0.5, 2.04, -3.2, '#f4f1ea', 20);
+      cyl(it, 0.03, 0.03, 0.6, 0.58, 2.3, -3.2, '#d8362a', 8).rotation.z = -0.15;
+    }
+    if (J.k === 'match') {
+      cyl(g, 0.38, 0.42, 0.85, 0, 0.42, 0, '#8d8a84', 16);
+      box(it, 0.62, 0.2, 0.42, 0, 0.98, 0, '#d8402a');
+      box(it, 0.5, 0.03, 0.32, 0, 1.09, 0, '#ffd24a');
+      for (let i = 0; i < 4; i++) {
+        box(it, 0.03, 0.03, 0.3, -0.12 + i * 0.08, 1.0, 0.32, '#e8d2a4');
+        box(it, 0.045, 0.045, 0.06, -0.12 + i * 0.08, 1.0, 0.48, '#7a1c16');
       }
+    }
+    if (J.k === 'dog') {
+      cyl(g, 0.34, 0.26, 0.16, 0, 0.08, 0, '#a9b3bd', 20);
+      for (let i = 0; i < 5; i++)
+        cyl(
+          it,
+          0.09,
+          0.09,
+          0.04,
+          ((i % 3) - 1) * 0.12,
+          0.18 + (i > 2 ? 0.05 : 0),
+          (i % 2) * 0.1 - 0.05,
+          '#c98f4a',
+          12,
+        );
+    }
+    if (J.k === 'notice') {
+      for (const s of [-1, 1]) cyl(g, 0.06, 0.06, 2.5, s * 1.15, 1.25, -1, '#5a5f68');
+      box(g, 2.5, 1.55, 0.08, 0, 1.75, -1, '#8a6a44');
+      box(g, 2.3, 1.35, 0.03, 0, 1.75, -0.95, '#b98d5a');
+      const q = new T.Mesh(
+        new T.PlaneGeometry(2, 1.125),
+        new T.MeshStandardMaterial({ map: cvs(640, 360, (c) => posterPic(c, 640, 360)), roughness: 0.8 }),
+      );
+      q.position.set(0, 1.75, -0.92);
+      g.add(q);
+      g.userData.stuck = q;
+    }
+    if (J.k === 'flag') {
+      cyl(it, 0.035, 0.035, 3, 0, 1.5, 0, '#c9ccd2', 10);
+      const q = new T.Mesh(
+        new T.PlaneGeometry(1.7, 1, 12, 1),
+        new T.MeshStandardMaterial({
+          side: T.DoubleSide,
+          roughness: 0.85,
+          map: cvs(340, 200, (c) => {
+            c.fillStyle = '#1f3df5';
+            c.fillRect(0, 0, 340, 200);
+            c.fillStyle = '#fff';
+            c.font = '150px VT323';
+            c.textAlign = 'center';
+            c.fillText('MLSC', 170, 142);
+          }),
+        }),
+      );
+      const v = q.geometry.attributes.position;
+      for (let i = 0; i < v.count; i++) v.setZ(i, Math.sin((v.getX(i) + 0.85) * 3.4) * 0.09);
+      q.geometry.computeVertexNormals();
+      q.position.set(0.88, 2.45, 0);
+      q.castShadow = true;
+      it.add(q);
+    }
+    if (J.k === 'parcel') {
+      const m = new T.MeshStandardMaterial({
+        roughness: 0.85,
+        map: cvs(256, 256, (c) => {
+          c.fillStyle = '#b98a56';
+          c.fillRect(0, 0, 256, 256);
+          c.fillStyle = '#d9c08c';
+          c.fillRect(108, 0, 40, 256);
+          c.fillStyle = '#f4f1ea';
+          c.fillRect(24, 150, 120, 76);
+          c.fillStyle = '#14172b';
+          c.font = '34px VT323';
+          c.fillText('SKY SHOT', 32, 182);
+          c.fillText('NIRVANA', 32, 212);
+        }),
+      });
+      box(it, 0.95, 0.7, 0.8, 0, 0.36, 0, 0, m);
+      box(it, 0.6, 0.42, 0.5, 0.05, 0.92, 0, 0, m).rotation.y = 0.3;
+      const f = person('boy', { top: '#c8322a', leg: '#23262f' });
+      f.g.position.set(p.x + 0.2, 0, p.z - 1.7);
+      f.only = J;
+      friends.push(f);
     }
     if (J.k === 'guitar') {
       cyl(it, 0.55, 0.55, 0.2, 0, 1, 0, '#c8743a', 18).rotation.x = 1.57;
@@ -218,10 +297,10 @@ const hT = {},
       g.strokeStyle = c;
       g.lineWidth = 6;
       g.stroke();
-      g.font = '600 52px Poppins';
+      g.font = '70px VT323';
       g.textAlign = 'center';
       g.fillStyle = c;
-      g.fillText('E', 49, 66);
+      g.fillText('E', 49, 69);
     }));
 const nearHide = () => HP.map((h) => [h, Math.hypot(h.x - G.x, h.z - G.z)]).sort((a, b) => a[1] - b[1])[0];
 const nearCyc = () => cyc.map((c) => [c, Math.hypot(c.x - G.x, c.z - G.z)]).sort((a, b) => a[1] - b[1])[0];
@@ -282,10 +361,12 @@ function jobAnim(t, play) {
   const pl = play;
   play = play && !G.roam;
   for (const j of jobM) {
-    const on = play && G.done < 3 && target() === j.j;
+    const on = play && G.done < NJ && target() === j.j;
     j.ring.visible = on;
     j.ring.material.opacity = 0.45 + 0.3 * Math.sin(t * 5);
-    if (j.j.k !== 'maggi' && j.j.k !== 'cctv') j.it.position.y = on ? 0.12 + 0.12 * Math.sin(t * 4) : 0;
+    if (j.g.userData.stuck) j.g.userData.stuck.visible = G.jobs.indexOf(j.j) < G.done;
+    if (!['maggi', 'coffee', 'cctv', 'flag'].includes(j.j.k))
+      j.it.position.y = on ? 0.12 + 0.12 * Math.sin(t * 4) : 0;
   }
   for (const c of cyc) {
     const me = G.ride === c;
@@ -334,7 +415,7 @@ function jobHud() {
     G.jobs.forEach((j, i) =>
       $('jobs').append(el('li', `${i + 1}. ${j.t}, ${j.w}`, i < G.done ? 'ok' : i === G.done ? 'now' : '')),
     );
-    $('jobs').append(el('li', '4. Reach the bonfire, Nirvana', G.done > 2 ? 'now' : ''));
+    $('jobs').append(el('li', `${NJ + 1}. ${FINALE.t}, ${FINALE.w}`, G.done === NJ ? 'now' : ''));
   }
   const J = target(),
     jd = J ? Math.hypot(W2(J.at).x - G.x, W2(J.at).z - G.z) : 9e9,
@@ -357,6 +438,7 @@ function jobHud() {
 let fwk,
   ghost = { d: null },
   hero,
+  heroes = {},
   GA = [],
   DO = [],
   G = null,
@@ -400,11 +482,25 @@ function cone() {
   sc.add(m);
   return m;
 }
+/* the character the player chose */
+function setHero(k) {
+  hero = heroes[k] ?? heroes.boy;
+  for (const h of Object.values(heroes)) h.g.visible = false;
+  hero.hands[1].add(bagel);
+  store.set('hero', hero.kind);
+  for (const b of document.querySelectorAll('#who button')) {
+    b.className = b.dataset.k === hero.kind ? 'go' : '';
+    b.setAttribute('aria-pressed', b.dataset.k === hero.kind);
+  }
+}
 function actors() {
-  hero = person('boy', { top: '#22344e', leg: '#1d2027', hood: 1, pack: 1, skin: 0, h: 1.78 });
+  heroes = {
+    boy: person('boy', { top: '#22344e', leg: '#1d2027', hood: 1, pack: 1, skin: 0, h: 1.78 }),
+    girl: person('girl', { top: '#a5325c', leg: '#20242e', shoe: '#e6e2da', pack: 1, skin: 0, h: 1.67 }),
+  };
   bagel = new T.Mesh(new T.CylinderGeometry(0.05, 0.036, 0.075, 16), lam('#d8c8a0'));
   bagel.position.set(0, -0.03, 0.05);
-  hero.hands[1].add(bagel);
+  setHero(store.get('hero', 'boy'));
   GA = PATROL.map((p, i) => {
     const w = p.n === 'warden',
       f = w

@@ -2146,11 +2146,11 @@ async function build() {
 }
 const sign = (n, x, y, z, s = 1) => {
   const t = cvs(512, 112, (g) => {
-      g.font = '600 54px Poppins';
+      g.font = '72px VT323';
       const m = Math.min(506, g.measureText(n).width + 44);
-      g.fillStyle = '#0c0f18b0';
+      g.fillStyle = '#1a1e35d8';
       g.beginPath();
-      g.roundRect(256 - m / 2, 14, m, 84, 42);
+      g.rect(256 - m / 2, 14, m, 84);
       g.fill();
       g.fillStyle = '#ffffff';
       g.textAlign = 'center';
@@ -2166,7 +2166,7 @@ const sign = (n, x, y, z, s = 1) => {
   return q;
 };
 /* a board fixed to a wall or post: lit at night */
-const boardAt = (n, x, y, z, w, h, ry, bg, fg, plain) => {
+const boardAt = (n, x, y, z, w, h, ry, bg, fg, plain, font = '600 {}px Poppins') => {
   const t = cvs(512, Math.round((512 * h) / w), (g, W, H) => {
       g.fillStyle = bg;
       g.fillRect(0, 0, W, H);
@@ -2182,7 +2182,7 @@ const boardAt = (n, x, y, z, w, h, ry, bg, fg, plain) => {
         g.strokeRect(3, 3, W - 6, H - 6);
       }
       g.fillStyle = fg;
-      g.font = `600 ${H * 0.52}px Poppins`;
+      g.font = font.replace('{}', H * 0.52);
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(n, W / 2, H * 0.54, W - 50);

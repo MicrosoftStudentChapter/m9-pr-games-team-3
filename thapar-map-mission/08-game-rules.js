@@ -8,7 +8,9 @@ function reset(roam) {
   let sd = ev.r === 'f' ? 771 : 4177;
   const rr = same ? () => (sd = (sd * 16807) % 2147483647) / 2147483647 : Math.random;
   for (let i = 0; i < 5; i++) rr();
-  const s = W2(START);
+  const s = W2(roam ? START : MS.from),
+    lk = W2(roam ? [609, 540] : MS.look),
+    fa = Math.atan2(lk.x - s.x, lk.z - s.z);
   G = {
     pre: 0,
     rec: [],
@@ -19,13 +21,16 @@ function reset(roam) {
     x: s.x,
     z: s.z,
     v: 0,
-    a: 3.14159,
+    y: roam ? 0 : Math.max(...floors(s.x, s.z)),
+    a: fa,
     cr: false,
     done: 0,
-    jobs: JOBS.map((a) => a[(rr() * a.length) | 0]),
+    jobs: MS.jobs.map((a) => JOB[a[(rr() * a.length) | 0]]),
     work: 0,
     hide: null,
     see: 0,
+    sp: 0,
+    ht: 0,
     stones: STONES,
     end: 0,
     res: null,
@@ -40,7 +45,9 @@ function reset(roam) {
     msg: '',
     msgT: 0,
   };
+  NJ = G.jobs.length;
   GA.forEach((g, i) => {
+    g.pts = (MS.guards[i] ?? PATROL[i].p).map(W2);
     const k = (rr() * g.pts.length) | 0;
     g.i = (k + 1) % g.pts.length;
     const a = g.pts[k],
@@ -61,7 +68,7 @@ function reset(roam) {
     c.z = c.z0;
   }
   if (jobM.length) jobM.forEach((j) => (j.g.visible = G.jobs.includes(j.j)));
-  yaw = 3.14159;
+  yaw = fa;
   pitch = 0.3;
 }
 const say = (t) => {
@@ -229,7 +236,7 @@ function step(dt, ix, iz, cr) {
       G.rec.push(Math.round(G.x * 10), Math.round(G.z * 10));
     }
   }
-  const D = +cfg.hard;
+  const D = isEv() ? (ev.r === 'f' ? 1.4 : 1.2) : +cfg.hard;
   if (G.end) {
     G.end -= dt;
     if (G.end <= 0) finish();
@@ -253,9 +260,14 @@ function step(dt, ix, iz, cr) {
       G.work = 0;
       G.done++;
       G.jt = G.t;
+      if (J === FINALE) {
+        G.done = NJ;
+        end('win');
+        return;
+      }
       sfx.pick();
-      jobM.find((j) => j.j === J).g.visible = false;
-      say(G.done < 3 ? target().t + ' at ' + target().w : 'All done. Get to the bonfire!');
+      if (J.k !== 'notice') jobM.find((j) => j.j === J).g.visible = false;
+      say(G.done < NJ ? target().t + ' at ' + target().w : 'All set! Burst the skyshot at Nirvana!');
     }
   } else G.work = 0;
   const m = Math.hypot(ix, iz),
@@ -305,6 +317,7 @@ function step(dt, ix, iz, cr) {
     if (loud && d < 10.5 * D * far && g.st === 'walk') hear(G.x, G.z, 10.6 * D * far);
     if (g.see >= 1 && g.st !== 'chase') {
       g.st = 'chase';
+      G.sp++;
       sfx.spot();
       say('SPOTTED! RUN!');
       for (const h of GA)
@@ -325,7 +338,7 @@ function step(dt, ix, iz, cr) {
     if (g.st === 'chase') {
       tx = G.x;
       tz = G.z;
-      sp = CHASE * Math.sqrt(D);
+      sp = Math.min(CHASE * Math.sqrt(D), RUN * 1.02);
       G.chased = true;
     } else if (g.st === 'look') {
       tx = g.tx;
@@ -365,9 +378,10 @@ function step(dt, ix, iz, cr) {
     }
   }
   G.see = top;
+  if (top > 0.25) G.ht += dt;
   for (const d of DO) {
     d.bark -= dt;
-    if (loud && d.bark <= 0 && Math.hypot(d.x - G.x, d.z - G.z) < 8.5) {
+    if (loud && !G.jobs.some((j) => j.k === 'dog') && d.bark <= 0 && Math.hypot(d.x - G.x, d.z - G.z) < 8.5) {
       d.bark = 5;
       sfx.bark();
       say('The dog gave you away!');
@@ -384,12 +398,9 @@ function step(dt, ix, iz, cr) {
     }
     if (f.t > 3) G.fly = null;
   }
-  const f = W2(FIRE);
-  if (Math.hypot(f.x - G.x, f.z - G.z) < 6) {
-    if (G.done >= 3) {
-      end('win');
-      return;
-    } else if (G.msgT <= 0) say('Not yet! Finish your 3 jobs first.');
+  if (G.done < NJ && G.msgT <= 0) {
+    const f = W2(FIRE);
+    if (Math.hypot(f.x - G.x, f.z - G.z) < 6) say(`Not yet! Finish your ${NJ} jobs first.`);
   }
   G.msgT -= dt;
   if (G.t >= ROUND) {
@@ -400,16 +411,17 @@ function step(dt, ix, iz, cr) {
 let winAt = -1e9;
 function end(r) {
   G.res = r;
-  G.end = mode === 'sim' ? 0.1 : r === 'win' ? 3.8 : r === 'caught' ? 2.4 : 1.7;
+  G.end = mode === 'sim' ? 0.1 : r === 'win' ? 6.2 : r === 'caught' ? 2.4 : 1.7;
   G.v = 0;
   if (r === 'win') {
     winAt = performance.now();
-    sfx.win();
-    for (let i = 0; i < 7; i++) {
-      const a = 0.25 + i * 0.42;
-      nzAt(0.5, 0.5, 160, a);
-      nzAt(0.7, 0.12, 2600, a + 0.05);
-    }
+    sfx.launch();
+    setTimeout(() => sfx.win(), 1300);
+    nzAt(1.1, 0.9, 120, SKY.burst);
+    nzAt(0.5, 0.35, 900, SKY.burst + 0.03);
+    for (let i = 0; i < 16; i++)
+      nzAt(0.08, 0.12 + Math.random() * 0.12, 3200, SKY.burst + 0.4 + Math.random() * 1.6);
+    for (let i = 0; i < 5; i++) nzAt(0.6, 0.3, 160, 3.1 + i * 0.42);
   } else sfx.lose();
   G.by = [...GA].sort((a, b) => Math.hypot(a.x - G.x, a.z - G.z) - Math.hypot(b.x - G.x, b.z - G.z))[0];
   if (G.ride && r !== 'win') off2();

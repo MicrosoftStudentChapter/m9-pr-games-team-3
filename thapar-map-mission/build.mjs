@@ -16,12 +16,16 @@ async function make() {
     write: false,
     logLevel: 'error',
   });
-  const font = fs
-    .readFileSync('node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2')
-    .toString('base64');
+  const face = (name, weight, file) =>
+    `@font-face{font-family:'${name}';font-weight:${weight};src:url(data:font/woff2;base64,${fs
+      .readFileSync('node_modules/' + file)
+      .toString('base64')})}\n`;
   const css =
-    `@font-face{font-family:'Poppins';font-weight:600;src:url(data:font/woff2;base64,${font})}\n` +
-    fs.readFileSync('style.css', 'utf8');
+    face('Poppins', 600, '@fontsource/poppins/files/poppins-latin-600-normal.woff2') +
+    face('VT323', 400, '@fontsource/vt323/files/vt323-latin-400-normal.woff2') +
+    face('Sixtyfour', 400, '@fontsource-variable/sixtyfour/files/sixtyfour-latin-full-normal.woff2') +
+    fs.readFileSync('style.css', 'utf8') +
+    fs.readFileSync('theme-mlsc.css', 'utf8');
   const js = out.outputFiles[0].text.replaceAll('</script', '<\\/script');
   const page = fs
     .readFileSync('page.html', 'utf8')
@@ -36,7 +40,7 @@ if (process.argv.includes('--watch')) {
   let timer;
   console.log('Watching. Refresh the browser after each save.');
   fs.watch('.', (_, f) => {
-    if (!f || !(isGame(f) || f === 'style.css' || f === 'page.html' || f.startsWith('data-'))) return;
+    if (!f || !(isGame(f) || f.endsWith('.css') || f === 'page.html' || f.startsWith('data-'))) return;
     clearTimeout(timer);
     timer = setTimeout(() => make().catch((e) => console.error(e.message)), 200);
   });

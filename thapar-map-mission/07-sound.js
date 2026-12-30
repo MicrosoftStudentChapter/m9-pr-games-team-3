@@ -43,6 +43,10 @@ const sfx = {
   pick() {
     [523, 659, 880].forEach((f, i) => tone(f, 0.18, 'triangle', 0.2, 0, i * 0.08));
   },
+  launch() {
+    nz(0.5, 0.5, 1800);
+    tone(620, 1, 'sine', 0.13, 2700);
+  },
   stone() {
     nz(0.12, 0.7, 2400);
   },
@@ -129,7 +133,6 @@ function amb(now) {
     AM = {
       m,
       wind: loop('lowpass', 420),
-      fire: loop('bandpass', 1100, 0.6),
       eng: osc('sawtooth', 46, 240),
       tyre: loop('bandpass', 500, 0.5),
       hum: osc('triangle', 100, 300),
@@ -147,8 +150,6 @@ function amb(now) {
   set(AM.wind, 0.05 + 0.025 * Math.sin(t * 0.31) + (play && G.v > 12 ? 0.05 : 0));
   set(AM.ck, 0.01 * nt * (Math.sin(t * 0.9) > -0.4 ? 1 : 0.1));
   set(AM.c2, 0.007 * nt * (Math.sin(t * 0.53 + 2) > -0.1 ? 1 : 0.05));
-  const df = Math.hypot(px - fireM.position.x, pz - fireM.position.z);
-  set(AM.fire, 0.32 * Math.exp(-df / 13) * (0.5 + Math.random() * (Math.random() < 0.2 ? 2.2 : 0.7)));
   const dj = play ? Math.hypot(px - G.jeep.x, pz - G.jeep.z) : 200;
   set(AM.eng, 0.5 * Math.exp(-dj / 20));
   set(AM.tyre, 0.16 * Math.exp(-dj / 14));

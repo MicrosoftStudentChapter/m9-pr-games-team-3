@@ -1,5 +1,5 @@
 /* ---------- screens and controls ---------- */
-const SC = ['intro', 'name', 'how', 'over', 'lead', 'set', 'map'];
+const SC = ['intro', 'name', 'pick', 'how', 'over', 'lead', 'set', 'map'];
 function show(m) {
   mode = m;
   if (m !== 'play') document.body.classList.remove('cine');
@@ -73,12 +73,12 @@ function bigMap() {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const used = [];
-  const fs = Math.max(11, W * 0.0105);
-  g.font = `600 ${fs}px Poppins`;
+  const fs = Math.max(16, W * 0.0145);
+  g.font = `${fs}px VT323`;
   for (const [n, x, z] of [...NAMES].sort((a, b) => b[3] - a[3])) {
     if (n === 'Nirvana lake' || used.some((u) => u[3] === n)) continue;
     const w = g.measureText(n).width + 8,
-      X1 = px(x),
+      X1 = clamp(px(x), w / 2 + 4, W - w / 2 - 4),
       Y = pz(z);
     if (used.some((u) => Math.abs(u[0] - X1) < (u[2] + w) / 2 && Math.abs(u[1] - Y) < fs * 1.3)) continue;
     used.push([X1, Y, w, n]);
@@ -138,7 +138,7 @@ function go() {
   if (isEv()) {
     const k = key(name);
     if (left(k) < 1) return;
-    evCur = { id: Date.now(), n: name, k, r: ev.r, res: 'late', d: 0, t: 0, jt: 0 };
+    evCur = { id: Date.now(), m: MS.id, n: name, k, r: ev.r, res: 'late', d: 0, t: 0, jt: 0 };
     evs.push(evCur);
     store.set('evs', evs);
   }
@@ -163,7 +163,7 @@ function go() {
     if (d) {
       ghost.tag.material.map?.dispose();
       ghost.tag.material.map = cvs(512, 114, (g) => {
-        g.font = '600 50px Poppins';
+        g.font = '68px VT323';
         g.textAlign = 'center';
         g.fillStyle = '#9fdcff';
         g.shadowColor = '#000';
@@ -213,6 +213,9 @@ addEventListener('keydown', (e) => {
   } else if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
     e.preventDefault();
     if (mode === 'how' || mode === 'over') go();
+  } else if (mode === 'pick' && /^Digit[1-9]$/.test(e.code)) {
+    const m = MISSIONS[+e.code.slice(5) - 1];
+    if (m) pickMission(m);
   }
   if (e.code === 'KeyF' && !e.repeat)
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -257,9 +260,13 @@ $('i1').oninput = () => {
           : '';
     return;
   }
-  const o = best().find((o) => o.k === key($('i1').value));
-  $('nt').textContent = o ? `${o.n} already won in ${fm(o.t)}. Only a faster time counts.` : '';
+  $('nt').textContent = '';
 };
+for (const b of document.querySelectorAll('#who button'))
+  b.onclick = () => {
+    setHero(b.dataset.k);
+    $('i1').focus();
+  };
 $('nf').onsubmit = (e) => {
   e.preventDefault();
   const a = $('i1').value.trim();
@@ -279,9 +286,38 @@ $('nf').onsubmit = (e) => {
     }
   }
   name = a;
+  // everyone in the final plays the same mission
+  if (isEv() && ev.r === 'f') pickMission(msOf('hostel'));
+  else choose();
+};
+function choose() {
+  const L = $('ms');
+  L.textContent = '';
+  MISSIONS.forEach((m, i) => {
+    const b = el('button', null, 'card'),
+      o = best(m.id)[0];
+    b.type = 'button';
+    b.append(
+      el('b', 'MISSION ' + (i + 1), 'lbl'),
+      el('h3', m.n),
+      el('p', m.d),
+      el('span', `Start: ${m.w}`),
+      el('span', `${m.jobs.length + 1} tasks, 60 seconds`),
+      el('em', o && !isEv() ? `Best: ${o.n}, ${o.q.toFixed(1)}` : 'No winner yet. Be the first!'),
+    );
+    if (isEv()) b.lastChild.remove();
+    b.onclick = () => pickMission(m);
+    L.append(b);
+  });
+  show('pick');
+  document.activeElement?.blur();
+}
+function pickMission(m) {
+  MS = m;
+  $('hm').textContent = m.n;
   show('how');
   document.activeElement?.blur();
-};
+}
 $('roam').onclick = roam;
 $('msky').onclick = () => {
   const w = W2([1000, 437]),
@@ -314,6 +350,7 @@ $('bm').onclick = (e) => {
 };
 $('hgo').onclick = $('ore').onclick = go;
 $('lb').onclick = $('olb').onclick = board;
+$('oms').onclick = choose;
 for (const b of document.querySelectorAll('.bk')) b.onclick = () => show('intro');
 $('st').onclick = () => {
   $('ss').value = cfg.hard;
@@ -425,14 +462,17 @@ $('sin').onchange = async (e) => {
     .slice(1)) {
     const c = [...L.matchAll(/"((?:[^"]|"")*)"/g)].map((m) => m[1].replace(/""/g, '"'));
     if (c.length < 7) continue;
-    const [nm, r, res, d, t, jt, id] = c,
+    const [nm, r, res, d, t, jt, id, ms, sp, ht] = c,
       a = {
         id: +id,
         n: nm.replace(/^'(?=[=+\-@])/, '').slice(0, 14),
         r: r === 'Final' ? 'f' : 'q',
         res: res === 'Finished' ? 'win' : res === 'Caught' ? 'caught' : 'late',
-        d: clamp(+d || 0, 0, 3),
+        m: MISSIONS.find((m) => m.n === ms)?.id ?? 'hostel',
+        d: clamp(+d || 0, 0, 9),
         t: +t || 0,
+        sp: +sp || 0,
+        ht: +ht || 0,
         jt: +jt || 0,
       };
     a.k = key(a.n);
@@ -448,7 +488,7 @@ $('sin').onchange = async (e) => {
 $('scsv').onclick = () => {
   if (isEv())
     return save(
-      'Player,Round,Result,Jobs done,Time (s),Last job at (s),Id\n' +
+      'Player,Round,Result,Jobs done,Time (s),Last job at (s),Id,Mission,Times spotted,Seconds in view,Score\n' +
         evs
           .map((a) =>
             [
@@ -459,6 +499,10 @@ $('scsv').onclick = () => {
               a.t,
               a.jt,
               a.id,
+              msOf(mid(a)).n,
+              a.sp ?? 0,
+              a.ht ?? 0,
+              points(a).all,
             ]
               .map(cq)
               .join(','),
@@ -474,9 +518,11 @@ $('scsv').onclick = () => {
       '"',
     b = new Blob(
       [
-        '\ufeffRank,Winner,Best time (s),Wins,When\n' +
+        '\ufeffRank,Player,Score,Mission,Time (s),Wins,When\n' +
           best()
-            .map((o, i) => [i + 1, o.n, o.t, o.g, new Date(o.id).toLocaleString()].map(q).join(','))
+            .map((o, i) =>
+              [i + 1, o.n, o.q, msOf(mid(o)).n, o.t, o.g, new Date(o.id).toLocaleString()].map(q).join(','),
+            )
             .join('\n'),
       ],
       { type: 'text/csv' },
@@ -488,7 +534,9 @@ $('scsv').onclick = () => {
 };
 (async () => {
   try {
-    await Promise.all([document.fonts.load('600 20px Poppins')]);
+    await Promise.all([
+      ...['600 20px Poppins', '20px VT323', '20px Sixtyfour'].map((f) => document.fonts.load(f)),
+    ]);
   } catch {}
   try {
     await build();
@@ -509,6 +557,19 @@ $('scsv').onclick = () => {
   }
 })();
 window.__t = {
+  sky: () => sky,
+  MISSIONS,
+  JOB,
+  setMS: (m) => (MS = m),
+  points,
+  setHero,
+  setEv: (o) => (ev = o),
+  choose,
+  setJobs(a) {
+    G.jobs = a;
+    NJ = a.length;
+    jobM.forEach((j) => (j.g.visible = a.includes(j.j)));
+  },
   deckGo,
   floors,
   deckY,

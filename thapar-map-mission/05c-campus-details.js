@@ -312,3 +312,137 @@ function campusDetails() {
       }
   }
 }
+
+/* The footpath from the main road in front of Hostel J (Tejas Hall) to COS, set out from a photo and from above:
+   grey interlocking tiles, a red line down the middle, clipped shrubs on both sides and bollards at the end.
+   Also the tiled strip that divides the main road. */
+function cosWalk() {
+  const strip = (a, b, w, pic, m, y = 0.045) => {
+      const A = W2(a),
+        B = W2(b),
+        L = Math.hypot(B.x - A.x, B.z - A.z),
+        g = new T.PlaneGeometry(w, L).rotateX(-Math.PI / 2);
+      g.rotateY(Math.atan2(B.x - A.x, B.z - A.z));
+      g.translate((A.x + B.x) / 2, y, (A.z + B.z) / 2);
+      const t = cvs(512, 512, pic);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(1, L / m);
+      t.anisotropy = 8;
+      const q = new T.Mesh(
+        g,
+        new T.MeshStandardMaterial({ map: t, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }),
+      );
+      q.receiveShadow = true;
+      sc.add(q);
+    },
+    /* zigzag tiles; n across, red says which columns are red */
+    tiles = (n, red, dots) => (g, W, H) => {
+      const w = W / n,
+        h = H / 16;
+      g.fillStyle = '#6f6b66';
+      g.fillRect(0, 0, W, H);
+      for (let r = -1; r < 17; r++)
+        for (let c = -1; c <= n; c++) {
+          const x = c * w + (r % 2 ? w / 2 : 0),
+            y = r * h,
+            k = 0.9 + rnd() * 0.18,
+            rd = red((x + w / 2) / W);
+          g.fillStyle = rd ? `rgb(${168 * k},${98 * k},${88 * k})` : `rgb(${168 * k},${163 * k},${155 * k})`;
+          g.beginPath();
+          g.moveTo(x + 1, y + 1);
+          g.lineTo(x + w / 2, y + 1 + h * 0.14);
+          g.lineTo(x + w - 1, y + 1);
+          g.lineTo(x + w - 1, y + h - 1);
+          g.lineTo(x + w / 2, y + h - 1 + h * 0.14);
+          g.lineTo(x + 1, y + h - 1);
+          g.fill();
+        }
+      if (dots)
+        for (let i = 0; i < 8; i++)
+          for (const x of [0, W - 26]) {
+            g.fillStyle = i % 2 ? '#d8d5cc' : '#3a3937';
+            g.fillRect(x, (i * H) / 8, 26, H / 8);
+          }
+    };
+  strip(
+    [555, 506.6],
+    [555, 480.4],
+    7.6,
+    tiles(26, (u) => Math.abs(u - 0.5) < 0.035 || u < 0.05 || u > 0.95),
+    5.2,
+  );
+  // parking beside it
+  strip(
+    [567.4, 504.6],
+    [567.4, 480.6],
+    20.6,
+    tiles(60, () => false),
+    6,
+    0.04,
+  );
+  // the middle strip of the main road, open where the footpath crosses
+  const mid = [
+    [
+      [521, 514.6],
+      [548.4, 512.2],
+    ],
+    [
+      [561, 510.8],
+      [586.6, 506.4],
+    ],
+    [
+      [586.6, 506.4],
+      [602, 505],
+    ],
+    [
+      [602, 505],
+      [618, 503.2],
+    ],
+    [
+      [618, 503.2],
+      [634, 501.6],
+    ],
+  ];
+  for (const [a, b] of mid)
+    strip(
+      a,
+      b,
+      2.4,
+      tiles(9, () => false, true),
+      4,
+      0.06,
+    );
+  // a crossing from Hostel J to the footpath
+  for (let i = 0; i < 9; i++) {
+    const p = W2([552 + i * 0.75, 509.6 - i * 0.05]);
+    ibox(p.x, 0.035, p.z, 0.5, 0.02, 7.5, '#dcdad0', 0.08);
+  }
+  // clipped shrubs, yellow on top, with a gap in the middle to walk through
+  for (const x of [550.9, 559.1])
+    for (let y = 483.4; y < 505.5; y += 2.3) {
+      if (Math.abs(y - 493) < 2.6) continue;
+      const p = W2([x, y]);
+      cyAt(p.x, 0.45, p.z, 0.035, 0.05, 0.9, '#5f4b37', 6);
+      for (let i = 0; i < 46; i++) {
+        const a = rnd() * 6.28,
+          r = 0.62 * Math.sqrt(rnd()),
+          up = 0.94 + rnd() * 0.3 * (1 - (r / 0.7) ** 2),
+          g = new T.IcosahedronGeometry(0.075 + rnd() * 0.06, 0);
+        g.rotateY(rnd() * 3);
+        g.scale(1.3, 0.8, 1.3);
+        g.translate(p.x + Math.cos(a) * r, up, p.z + Math.sin(a) * r);
+        put(
+          g,
+          up > 1.02 ? ['#b3a430', '#a39c2e', '#c2b13a'][i % 3] : ['#5a742c', '#4b6427', '#77852c'][i % 3],
+        );
+      }
+      POSTS.push({ x: p.x, z: p.z, r: 0.4 });
+    }
+  // red and white bollards before the COS square
+  for (let i = 0; i < 5; i++) {
+    const p = W2([552 + i * 1.5, 480.7]);
+    for (let j = 0; j < 4; j++)
+      cyAt(p.x, 0.11 + j * 0.22, p.z, 0.055, 0.055, 0.22, j % 2 ? '#e6e3da' : '#b8372c', 10);
+    POSTS.push({ x: p.x, z: p.z, r: 0.12 });
+  }
+}

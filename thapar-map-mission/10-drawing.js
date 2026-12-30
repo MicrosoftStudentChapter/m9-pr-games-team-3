@@ -116,16 +116,13 @@ function draw(now, dt) {
     d.hd.rotation.x = d.bark > 3.8 ? Math.sin(t * 30) * 0.3 - 0.2 : 0.25;
     if (d.bark > 0) d.g.rotation.y += angd(Math.atan2(G.x - d.x, G.z - d.z), d.g.rotation.y) * 0.15;
   });
-  const fl = 1 + 0.12 * Math.sin(t * 11) + 0.09 * Math.sin(t * 23);
-  fire.k = fl;
-  fireM.rotation.y = Math.atan2(cam.position.x - fireM.position.x, cam.position.z - fireM.position.z);
   world(t, dt, play);
   friends.forEach((f, i) => {
     if (Math.hypot(f.g.position.x - cam.position.x, f.g.position.z - cam.position.z) > 90) {
       f.g.visible = false;
       return;
     }
-    f.g.visible = true;
+    f.g.visible = !f.only || (play && !G.roam && G.jobs.includes(f.only));
     stride(f, 0, dt);
     if (f.sit) {
       f.g.position.y = -0.47;
@@ -177,8 +174,8 @@ function draw(now, dt) {
   {
     const u = fwk.material.uniforms,
       q = (now - winAt) / 1000;
-    fwk.visible = q < 9;
-    u.q.value = q % 5;
+    fwk.visible = q > 3 && q < 9;
+    u.q.value = q - 3;
   }
   {
     const g = ghost,
@@ -252,7 +249,7 @@ function draw(now, dt) {
     if (G.pre > 0 && !G.roam) {
       const k = 1 - clamp(G.pre / 3, 0, 1),
         e = k * k * k * (k * (k * 6 - 15) + 10),
-        c = W2(COS),
+        c = W2(G.jobs[0].at),
         P = cam.position,
         l = (a, b) => a + (b - a) * e;
       const lx = l(c.x, hx + Math.sin(yaw) * 2),
@@ -262,7 +259,7 @@ function draw(now, dt) {
       cam.lookAt(lx, l(0, 1.55), lz);
     }
     if (G.end && G.res && mode === 'play') {
-      const T0 = G.res === 'win' ? 3.8 : G.res === 'caught' ? 2.4 : 1.7,
+      const T0 = G.res === 'win' ? 6.2 : G.res === 'caught' ? 2.4 : 1.7,
         k = clamp(1 - G.end / T0, 0, 1);
       let a,
         D,
@@ -273,12 +270,12 @@ function draw(now, dt) {
         fv = 46;
       if (G.res === 'win') {
         const f = W2(FIRE);
-        a = -0.9 + k * 0.75;
-        D = 17 - k * 2;
+        a = -0.9 + k * 0.45;
+        D = 19 - k * 2;
         y = 2.4;
         tx = f.x;
         tz = f.z;
-        ty = 4.6 + k * 3.4;
+        ty = 2.6 + 8.6 * smooth(0.01, 0.2, k);
         fv = 66;
       } else if (G.res === 'caught') {
         const g = G.by;
@@ -326,9 +323,29 @@ function draw(now, dt) {
     cam.position.set(f.x + Math.sin(b) * 17, 4.6, f.z + Math.cos(b) * 17);
     cam.lookAt(
       f.x - (mode === 'intro' ? Math.cos(b) * 5.5 : 0),
-      4.2,
+      6.9,
       f.z + (mode === 'intro' ? Math.sin(b) * 5.5 : 0),
     );
+  }
+  drawSky(t, play);
+  // while choosing, the character stands beside the panel
+  if (mode === 'name') {
+    const d = new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize(),
+      r = new T.Vector3(-d.z, 0, d.x),
+      w = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect,
+      p = cam.position
+        .clone()
+        .addScaledVector(d, 3.6)
+        .addScaledVector(r, 3.6 * w * 0.62),
+      s = spots[0];
+    cam.position.y = 1.5;
+    cam.lookAt(cam.position.x + d.x, 1.42, cam.position.z + d.z);
+    hero.g.visible = true;
+    hero.g.position.set(p.x, 0, p.z);
+    hero.g.rotation.set(0, Math.atan2(-d.x, -d.z) - 0.35 + (calm ? 0 : Math.sin(t * 0.7) * 0.5), 0);
+    s.position.copy(cam.position).addScaledVector(r, 3.4).setY(3.2);
+    s.target.position.set(p.x, 1.1, p.z);
+    s.intensity = 17;
   }
   sc.userData.sky.position.copy(cam.position);
   if (sc.userData.shot) {

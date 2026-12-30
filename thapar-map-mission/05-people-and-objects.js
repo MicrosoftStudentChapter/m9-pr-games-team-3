@@ -237,6 +237,63 @@ function person(kind, o = {}) {
       J.Hips[2] + 0.012 + (o.bw || 0.182) * 0.83,
     );
   }
+  if (kind === 'girl') {
+    // hair over the forehead and down past the ears, parted in the middle
+    const v = [],
+      ix = [],
+      cx = 0.0935,
+      cz = 0.112,
+      cy = 1.485,
+      ry = 0.112,
+      N = 56,
+      M = 16,
+      low = (a) => {
+        const P = [
+          [0, 1.562],
+          [0.25, 1.549],
+          [0.6, 1.532],
+          [0.88, 1.505],
+          [1.08, 1.46],
+          [1.22, 1.36],
+          [1.75, 1.33],
+          [2.1, 1.4],
+          [3.15, 1.42],
+        ];
+        for (let i = 1; i < P.length; i++)
+          if (a <= P[i][0]) return lerp(P[i - 1][1], P[i][1], (a - P[i - 1][0]) / (P[i][0] - P[i - 1][0]));
+        return 1.42;
+      };
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * 6.2832 - 3.1416,
+        y1 = low(Math.abs(a)),
+        wave = 1 + 0.012 * Math.sin(a * 23);
+      for (let j = 0; j <= M; j++) {
+        const y = lerp(cy + ry, y1, (j / M) ** 1.25),
+          k = y > cy ? Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2)) : 1 + (cy - y) * 0.25,
+          part = 1 - 0.05 * Math.exp(-((a / 0.09) ** 2));
+        v.push(Math.sin(a) * cx * k * wave * part, y, zc + Math.cos(a) * cz * k * wave * part);
+        if (i < N && j < M) {
+          const q = i * (M + 1) + j;
+          ix.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1);
+        }
+      }
+    }
+    const h = new T.BufferGeometry(),
+      p = new T.Float32BufferAttribute(v, 3);
+    h.setAttribute('position', p);
+    h.setAttribute('bp', p);
+    h.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(v.length).fill(0.95), 3));
+    h.setIndex(ix);
+    h.computeVertexNormals();
+    on(
+      'Head',
+      h,
+      pm('fringe', () => hmat(C.hair, { r: 0.8, strand: 1, b: 0.2, two: 1 })),
+      0,
+      0,
+      0,
+    );
+  }
   if (o.pack) {
     const m = std('#b8501e', 0.85),
       d = std('#2a2624', 0.8),
@@ -899,7 +956,7 @@ function campus(add) {
       FIRE,
       ...DOGS,
       ...CYCLES,
-      ...JOBS.flat().map((j) => j.at),
+      ...JOBS.map((j) => j.at),
       ...HIDES.map((h) => [h[1], h[2]]),
     ].map(W2),
     segs = [
@@ -1580,9 +1637,21 @@ function campus(add) {
       b(-8 + i * 2, 9.6, 5, 0.5, 0.4, 0.5, ['#ff4a6a', '#4ad0ff', '#ffd34d'][i % 3], 1);
     for (let i = 0; i < 3; i++) b(0, 1.1 - i * 0.4, 5.9 + i * 0.5, 5, 0.3, 0.55, '#3a3e4a');
     const q = P(0, -4.85);
-    const bd = boardAt('MAKEATHON 9.0', q[0], 6.4, q[1], 17, 3, r, '#0d1230', '#ffd34d'),
+    const bd = boardAt(
+        'MAKEATHON 9.0',
+        q[0],
+        6.4,
+        q[1],
+        17,
+        3,
+        r,
+        '#0e1c78',
+        '#ffffff',
+        true,
+        '{}px Sixtyfour',
+      ),
       q2 = P(0, -4.84);
-    boardAt('24 HOURS. ZERO SLEEP.', q2[0], 3.9, q2[1], 12, 1, r, '#0d1230', '#5ad0ff');
+    boardAt('24 HOURS. ZERO SLEEP.', q2[0], 3.9, q2[1], 12, 1, r, '#14172b', '#a6e3d7', true, '{}px VT323');
     const pl = W3(
       [P(-12, -5.6), P(12, -5.6), P(12, 5.6), P(-12, 5.6)].map((a) => [a[0] / 1.28 + 800, a[1] / 1.28 + 480]),
     );
@@ -2360,6 +2429,7 @@ function campus(add) {
   nirvana(FNC, laneX);
   campusDetails();
   campusEdge();
+  cosWalk();
   // small temple in the park
   {
     const w = W2([1095 + (753 - 1830) * 0.5033, 452 + (955 - 699) * 0.5033]);
@@ -2380,67 +2450,11 @@ function campus(add) {
       POSTS.push({ x, z, r: 3.3 });
     }
   }
-  // the bonfire at Nirvana, with friends and strings of lights
+  // the skyshot at Nirvana, with friends around it and strings of lights
   const fp = W2(FIRE);
-  SRC.push((fire = { x: fp.x, y: 1.9, z: fp.z, c: '#ff7a2c', i: 70, fire: 1 }));
-  for (let i = 0; i < 7; i++) {
-    const g = new T.CylinderGeometry(0.09, 0.12, 1.75, 9);
-    g.translate(0, 0.62, 0);
-    g.rotateZ(0.62);
-    g.rotateY(i * 0.9);
-    g.translate(fp.x + Math.cos(i * 0.9) * 0.75, 0, fp.z - Math.sin(i * 0.9) * 0.75);
-    put(g, '#3a2418');
-  }
-  for (let i = 0; i < 13; i++) {
-    const a = (i / 13) * 6.283,
-      g = stoneG(0.27 + rnd() * 0.1);
-    g.translate(fp.x + Math.cos(a) * 1.7, 0.14, fp.z + Math.sin(a) * 1.7);
-    put(g, '#6a6664');
-  }
-  {
-    const g = new T.CircleGeometry(1.4, 20);
-    g.rotateX(-Math.PI / 2);
-    g.translate(fp.x, 0.06, fp.z);
-    put(g, '#a83208', 1);
-  }
-  fireM = new T.Mesh(
-    new T.PlaneGeometry(3.2, 4.4).translate(0, 2, 0),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
-      uniforms: { t: U.t },
-      vertexShader:
-        'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 u;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return n(p)*.55+n(p*2.1+3.)*.3+n(p*4.3+7.)*.15;}void main(){vec2 p=vec2(u.x-.5,u.y);p.x+=(fb(vec2(p.x*3.,p.y*2.6-t*2.4))-.5)*.42*p.y;float w=.33*(1.-pow(max(p.y,0.),1.15))*smoothstep(-.05,.12,p.y);float f=fb(vec2(p.x*7.,p.y*3.4-t*3.2));float d=1.-abs(p.x)/max(w,.001);float a=smoothstep(.0,.6,d+f*.9-p.y*.9-.35);a*=step(0.,d+.4);vec3 c=mix(vec3(1.,.16,.02),vec3(1.,.55,.1),smoothstep(.2,.7,a));c=mix(c,vec3(1.,.9,.5),smoothstep(.65,1.,a)*(1.-p.y));gl_FragColor=vec4(c*1.15,a);}`,
-    }),
-  );
-  fireM.position.set(fp.x, 0, fp.z);
-  sc.add(fireM);
-  POSTS.push({ x: fp.x, z: fp.z, r: 1.4 });
-  {
-    const n = 70,
-      s = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) s.set([rnd(), rnd(), rnd()], i * 3);
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.BufferAttribute(s, 3));
-    const p = new T.Points(
-      g,
-      new T.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        uniforms: { t: U.t, o: { value: new T.Vector3(fp.x, 0.6, fp.z) } },
-        vertexShader:
-          'uniform float t;uniform vec3 o;varying float a;void main(){float k=fract(position.x+t*(.12+.2*position.y));vec3 p=o+vec3(sin(t*1.7+position.z*40.)*k*1.6+(position.y-.5)*1.4,k*11.,cos(t*1.3+position.x*50.)*k*1.6+(position.z-.5)*1.4);a=(1.-k)*step(.02,k);vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(9.,60./-m.z);}',
-        fragmentShader:
-          'varying float a;void main(){gl_FragColor=vec4(1.8,.8,.2,a*smoothstep(.5,.1,length(gl_PointCoord-.5)));}',
-      }),
-    );
-    p.frustumCulled = false;
-    sc.add(p);
-  }
+  SRC.push((fire = { x: fp.x, y: 2.6, z: fp.z, c: '#ffcf94', i: 70, fire: 1 }));
+  makeSkyshot();
+  POSTS.push({ x: fp.x, z: fp.z, r: 1.15 });
   [
     ['girl', '#8a2f42', 0.5],
     ['boy', '#2f5a62', 1.6],
