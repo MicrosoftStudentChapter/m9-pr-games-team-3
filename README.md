@@ -36,14 +36,6 @@ The files in `src/game` are joined in number order, so they share the same varia
 | `../index.html`, `../style.css` | Page and styling |
 | `../data/` | Map, textures, people and trees. Generated, so do not edit by hand |
 
-## Working together
-
-1. Get the latest code: `git switch main`, then `git pull`
-2. Start a branch: `git switch -c your-change`
-3. Make the change, run `npm run build` and play one round
-4. Save it: `git add .`, then `git commit -m "Say what changed"`
-5. Send it: `git push -u origin your-change`
-6. Open a pull request on GitHub. The other person checks it and merges it
 
 Never push straight to `main`. Tell each other before editing the same file.
 
