@@ -1,4 +1,4 @@
-# Sneak Out: Missions
+# Thapar map mission
 
 A 60 second 3D stealth game set on the Thapar campus. Slip out of Tejas Hall, finish three secret jobs, hide from the guards and reach the bonfire at Nirvana. It runs offline from a single HTML file.
 
